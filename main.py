@@ -120,12 +120,8 @@ def _sigma_from_factors(f):
 _CACHE = {}
 
 
-def sigma(n):
-    v = _CACHE.get(n)
-    if v is not None:
-        return v
-    f = {}
-    m = n
+def _collect(m, out, mult):
+    """Multiply the exponents of m's factorization into out by mult."""
     for p in _SMALL:
         if p * p > m:
             break
@@ -134,19 +130,42 @@ def sigma(n):
             while m % p == 0:
                 m //= p
                 e += 1
-            f[p] = e
+            out[p] = out.get(p, 0) + e * mult
     if m > 1:
         if _is_prime(m):
-            f[m] = f.get(m, 0) + 1
+            out[m] = out.get(m, 0) + mult
         else:
             root = math.isqrt(m)
             if root * root == m:
                 tmp = {}
-                _factor(root, tmp)
+                _collect(root, tmp, mult * 2)
                 for p, e in tmp.items():
-                    f[p] = f.get(p, 0) + e * 2
+                    out[p] = out.get(p, 0) + e
             else:
-                _factor(m, f)
+                _factor(m, out, mult)
+
+
+def _factor(n, out, mult=1):
+    if n == 1:
+        return
+    if _is_prime(n):
+        out[n] = out.get(n, 0) + mult
+        return
+    d = _brent(n)
+    _factor(d, out, mult)
+    _factor(n // d, out, mult)
+
+
+def sigma(n):
+    v = _CACHE.get(n)
+    if v is not None:
+        return v
+    f = {}
+    r = math.isqrt(n)
+    if r * r == n and r > 1:
+        _collect(r, f, 2)
+    else:
+        _collect(n, f, 1)
     v = _sigma_from_factors(f)
     _CACHE[n] = v
     return v
